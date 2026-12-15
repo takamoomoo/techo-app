@@ -1620,7 +1620,7 @@ function parentOptions(current, selfId) {
 
 function taskForm(task, date, preset) {
   const t = task || preset || { title: '', date, parentId: null, checklist: [] };
-  const clRow = c => `<div class="clrow"><input type="checkbox" class="cdone" ${c.done ? 'checked' : ''}>
+  const clRow = c => `<div class="clrow"><span class="clh" title="ドラッグで並べ替え">⠿</span><input type="checkbox" class="cdone" ${c.done ? 'checked' : ''}>
     <input class="ctext" value="${esc(c.text)}"><button type="button" class="clx" title="この項目を削除">✕</button></div>`;
   const extra = task ? `<button type="button" data-copy>コピー</button><button type="button" class="danger" data-del>削除</button>` : '';
   const form = openModal(task ? 'タスクの編集' : preset ? 'タスクをコピー' : 'タスクの追加', `
@@ -1646,9 +1646,34 @@ function taskForm(task, date, preset) {
     const x = e.target.closest('.clx');
     if (x) x.closest('.clrow').remove();
   });
+  // ドラッグで並べ替え（マウス・タッチ共通）
+  const list = form.querySelector('.cllist');
+  list.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.clh');
+    if (!h) return;
+    e.preventDefault();
+    const row = h.closest('.clrow');
+    row.classList.add('dragging');
+    h.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const rows = [...list.querySelectorAll('.clrow')].filter(r => r !== row);
+      const next = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (next) { if (row.nextElementSibling !== next) list.insertBefore(row, next); }
+      else if (list.lastElementChild !== row) list.appendChild(row);
+    };
+    const end = () => {
+      row.classList.remove('dragging');
+      h.removeEventListener('pointermove', move);
+      h.removeEventListener('pointerup', end);
+      h.removeEventListener('pointercancel', end);
+    };
+    h.addEventListener('pointermove', move);
+    h.addEventListener('pointerup', end);
+    h.addEventListener('pointercancel', end);
+  });
   const del = form.querySelector('[data-del]');
   if (del) del.onclick = () => confirmDelete(task);
-  const cp = form.querySelector('[data-copy]');
+  const cp =form.querySelector('[data-copy]');
   if (cp) cp.onclick = () => {
     // 今の入力内容をコピー元にする。チェックは未完了に戻す
     const fd = new FormData(form);

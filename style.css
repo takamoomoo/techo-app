@@ -138,6 +138,8 @@ svg.links { position: absolute; top: 0; left: 0; pointer-events: none; overflow:
 .mbox .clrow { display: flex; align-items: center; gap: 6px; }
 .mbox .clrow .ctext { flex: 1; min-width: 0; }
 .mbox .clrow .clx { padding: 2px 8px; color: var(--mute); }
+.mbox .clh { cursor: grab; touch-action: none; user-select: none; color: var(--mute); font-size: 20px; padding: 0 4px; line-height: 1; }
+.mbox .clrow.dragging { opacity: .7; background: #fff8e6; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 .mbtns { display: flex; gap: 8px; align-items: center; } .mbtns .sp { flex: 1; }
 #toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
   background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; max-width: 90vw; }
