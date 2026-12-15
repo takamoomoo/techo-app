@@ -1582,10 +1582,10 @@ function openModal(title, bodyHtml, onSubmit, submitLabel = '保存', extraBtn =
 }
 function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 
-function eventForm(ev, date) {
-  const e = ev || { title: '', date, allDay: false, startMin: 9 * 60, endMin: 10 * 60, location: '' };
+function eventForm(ev, date, preset) {
+  const e = ev || preset || { title: '', date, allDay: false, startMin: 9 * 60, endMin: 10 * 60, location: '' };
   const t = m => (m == null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-  const form = openModal(ev ? '予定の編集' : '予定の追加', `
+  const form = openModal(ev ? '予定の編集' : preset ? '予定をコピー' : '予定の追加', `
     <label>件名<input name="title" required value="${esc(e.title)}"></label>
     <label>日付<input name="date" type="date" required value="${e.date}"></label>
     <label class="row"><input name="allDay" type="checkbox" ${e.allDay ? 'checked' : ''}> 終日</label>
@@ -1597,8 +1597,16 @@ function eventForm(ev, date) {
     const body = L.eventBody({ title: fd.get('title'), date: fd.get('date'), allDay: !!fd.get('allDay'),
       start: fd.get('start'), end: fd.get('end'), location: fd.get('location') });
     if (!body.start.date && fd.get('end') <= fd.get('start')) { toast('終了は開始より後にしてください'); return false; }
-    return write(() => ev ? backend.patch('event', ev.id, body) : backend.create('event', body), ev ? '予定を更新しました' : '予定を追加しました');
-  }, '保存', ev ? `<button type="button" class="danger" data-del>削除</button>` : '');
+    return write(() => ev ? backend.patch('event', ev.id, body) : backend.create('event', body), ev ? '予定を更新しました' : preset ? '予定をコピーしました' : '予定を追加しました');
+  }, preset ? 'コピーを作成' : '保存', ev ? `<button type="button" data-copy>コピー</button><button type="button" class="danger" data-del>削除</button>` : '');
+  const cp = form.querySelector('[data-copy]');
+  if (cp) cp.onclick = () => {
+    const fd = new FormData(form);
+    const mins = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+    closeModal();
+    eventForm(null, fd.get('date'), { title: String(fd.get('title')), date: fd.get('date'), allDay: !!fd.get('allDay'),
+      startMin: mins(fd.get('start')), endMin: mins(fd.get('end')), location: String(fd.get('location') || '') });
+  };
   const sync = () => form.querySelector('.times').classList.toggle('off', form.allDay.checked);
   form.allDay.onchange = sync; sync();
   const del = form.querySelector('[data-del]');
