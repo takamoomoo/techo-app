@@ -1618,27 +1618,44 @@ function parentOptions(current, selfId) {
   return `<option value="">紐付けなし（普通のタスク）</option>${opts.join('')}`;
 }
 
-function taskForm(task, date) {
-  const t = task || { title: '', date, parentId: null, checklist: [] };
-  const form = openModal(task ? 'タスクの編集' : 'タスクの追加', `
+function taskForm(task, date, preset) {
+  const t = task || preset || { title: '', date, parentId: null, checklist: [] };
+  const clRow = c => `<div class="clrow"><input type="checkbox" class="cdone" ${c.done ? 'checked' : ''}>
+    <input class="ctext" value="${esc(c.text)}"><button type="button" class="clx" title="この項目を削除">✕</button></div>`;
+  const extra = task ? `<button type="button" data-copy>コピー</button><button type="button" class="danger" data-del>削除</button>` : '';
+  const form = openModal(task ? 'タスクの編集' : preset ? 'タスクをコピー' : 'タスクの追加', `
     <label>件名<input name="title" required value="${esc(t.title)}"></label>
     <label>日付<input name="date" type="date" required value="${t.date}"></label>
     <label>親（予定またはタスク）<select name="parent">${parentOptions(t.parentId, task && task.id)}</select></label>
-    <fieldset><legend>チェックリスト（1行1項目）</legend>
-      ${t.checklist.map((c, k) => `<label class="row"><input type="checkbox" name="c${k}" ${c.done ? 'checked' : ''}> ${esc(c.text)}</label>`).join('')}
-      <textarea name="more" rows="3" placeholder="小項目を追加（例：網図）"></textarea></fieldset>`,
-  async fd => {
-    const checklist = t.checklist.map((c, k) => ({ text: c.text, done: !!fd.get(`c${k}`) }))
+    <fieldset><legend>チェックリスト（文字を直接直せます／✕で削除）</legend>
+      <div class="cllist">${t.checklist.map(clRow).join('')}</div>
+      <textarea name="more" rows="3" placeholder="小項目を追加（1行1項目。例：網図）"></textarea></fieldset>`,
+  async (fd, f) => {
+    const checklist = [...f.querySelectorAll('.clrow')]
+      .map(r => ({ text: r.querySelector('.ctext').value.trim(), done: r.querySelector('.cdone').checked }))
+      .filter(c => c.text)
       .concat(String(fd.get('more')).split(/\r?\n/).map(s => s.replace(/^[・\-－]\s*/, '').trim()).filter(Boolean).map(text => ({ text, done: false })));
-    const body = L.taskBody({ title: fd.get('title'), date: fd.get('date'), parentId: fd.get('parent') || null, checklist, done: t.done || false });
-    if (!task) return write(() => backend.create('task', body), 'タスクを追加しました');
+    const body = L.taskBody({ title: fd.get('title'), date: fd.get('date'), parentId: fd.get('parent') || null, checklist, done: task ? (t.done || false) : false });
+    if (!task) return write(() => backend.create('task', body), preset ? 'タスクをコピーしました' : 'タスクを追加しました');
     // 既存タスク: Google の PATCH は private をマージするので、親を外すときは空文字で上書きする
     const priv = { ...privOf(task), ...body.extendedProperties.private };
     if (!body.extendedProperties.private.parentId) priv.parentId = '';
     return write(() => backend.patch('task', task.id, { ...body, extendedProperties: { private: priv } }), 'タスクを更新しました');
-  }, '保存', task ? `<button type="button" class="danger" data-del>削除</button>` : '');
+  }, preset ? 'コピーを作成' : '保存', extra);
+  form.addEventListener('click', e => {
+    const x = e.target.closest('.clx');
+    if (x) x.closest('.clrow').remove();
+  });
   const del = form.querySelector('[data-del]');
   if (del) del.onclick = () => confirmDelete(task);
+  const cp = form.querySelector('[data-copy]');
+  if (cp) cp.onclick = () => {
+    // 今の入力内容をコピー元にする。チェックは未完了に戻す
+    const fd = new FormData(form);
+    const items = [...form.querySelectorAll('.clrow .ctext')].map(i => i.value.trim()).filter(Boolean).map(text => ({ text, done: false }));
+    closeModal();
+    taskForm(null, fd.get('date'), { title: String(fd.get('title')), date: fd.get('date'), parentId: fd.get('parent') || null, checklist: items, done: false });
+  };
 }
 
 function prepForm(parent) {
